@@ -85,6 +85,34 @@ const scenes = [
     ],
   },
 ];
+const soloReplies = [
+  [
+    "“I still look for you every time I get off a train.”",
+    "“Waterloo. I kept the ticket. Look.”",
+    "“All right. From here on, just the case.”",
+  ],
+  [
+    "“Only if you promise to lead this time.”",
+    "“Go. Nobody gets past me.”",
+    "“There, by the stairs. I’ll take the other side.”",
+  ],
+  [
+    "“Hold tight. On three!”",
+    "“I’ve got Nell. Meet us outside!”",
+    "“Nell, follow my voice. The door’s here.”",
+  ],
+  [
+    "“Pass me the blade. Just those few seconds.”",
+    "“Then we seal it together.”",
+    "“Even the part about us? All right. Ring twice.”",
+  ],
+  [
+    "“Yes. Under the clock, where I meant to meet you.”",
+    "“One stop at a time. I’d like that.”",
+    "“Partners. I’ll bring the coffee.”",
+  ],
+];
+
 function consequences(rows: Decisions) {
   const [car, dance, fire, record, last] = rows;
   const letters = fire.includes(1),
@@ -197,7 +225,7 @@ export function chapterScene(g: Game, me: number) {
           : "The chauffeur nods, ashamed. “I owed you these.” ") + lines[0];
     if (c.press)
       lines[2] =
-        "The morning press is already outside. Someone is trying to leave early. You have one conversation left before you sign your warrants.";
+        "The morning press is already outside. Someone is trying to leave early. You have one conversation left before you sign the warrant.";
     if (c.privateTrack && !me)
       lines[1] =
         "“Here’s what I said on that telephone. I would have gone anywhere with you. I still would, if you asked.”";
@@ -212,7 +240,11 @@ export function chapterScene(g: Game, me: number) {
             title: scenes[j].title,
             chapter: j + 1,
             outcome: c.answers[j],
-            lines: r.map((n) => scenes[j].choices[n!]),
+            lines: r.map((n, seat) =>
+              g.solo && seat === 1
+                ? soloReplies[j][r[0]!]
+                : scenes[j].choices[n!],
+            ),
             trust: c.trust[j],
           },
         ]

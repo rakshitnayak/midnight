@@ -2,7 +2,7 @@ export const chapters = [
   [
     "The Discovery",
     "At midnight, the study door gave way. Victor Blackwood lay across his desk, one hand curled around a broken watch. The storm has cut off the road and the telephone wire is down. At first light the causeway opens, and six guests will be free to leave.",
-    "Exchange your confidential reports. Search the entrance, study and library. Open the drawer and question two guests.",
+    "Compare both reports in Evidence. Search the entrance, study and library. Open the drawer and question two guests.",
   ],
   [
     "Everyone Has a Secret",
@@ -22,7 +22,7 @@ export const chapters = [
   [
     "The Final Accusation",
     "Headlamps sweep the windows. The first car is waiting. Before you sign a warrant, check the last dispatch and take a final statement.",
-    "Decode the dispatch in the study and ask at least one guest about the recording. Each detective must file a verdict.",
+    "Decode the dispatch in the study and ask at least one guest about the recording. File your verdict.",
   ],
 ];
 export const rooms = [

@@ -36,9 +36,20 @@ export function player(d: any) {
   };
 }
 export function create(code: string, d: any) {
+  const solo = d.solo === true;
+  const lead = player(d);
+  const players = [lead];
+  if (solo)
+    players.push(
+      player({
+        name: lead.name.toLowerCase() === "rowan" ? "Ellis" : "Rowan",
+        avatar: lead.avatar === 0 ? 1 : 0,
+      }),
+    );
   return {
     code,
-    players: [player(d)],
+    solo,
+    players,
     gift: {
       friend: clean(d.friend, 40),
       welcome: clean(d.welcome),
@@ -48,9 +59,9 @@ export function create(code: string, d: any) {
     },
     decisions: newDecisions(),
     chapter: 1,
-    start: 0,
+    start: solo ? Date.now() : 0,
     finish: 0,
-    shared: [] as number[],
+    shared: solo ? [-1, -2] : ([] as number[]),
     hints: [] as number[],
     interviews: suspects.map(() => [] as number[]),
     links: [] as string[][],
@@ -59,6 +70,7 @@ export function create(code: string, d: any) {
 }
 export type Game = ReturnType<typeof create>;
 export function invitation(g: Game) {
+  check(!g.solo, "This is a solo investigation.");
   const { friend, welcome, nickname } = g.gift;
   return { friend, welcome, nickname, host: g.players[0].name };
 }
@@ -87,11 +99,13 @@ function progress(g: Game) {
   if (g.shared.filter((i) => i < 0).length < 2)
     needed.push("Share both reports");
   if (g.decisions?.[g.chapter - 1].includes(null))
-    needed.unshift("Finish the scene together");
+    needed.unshift(g.solo ? "Finish the scene" : "Finish the scene together");
   return needed;
 }
 function result(g: Game) {
-  const votes = g.players.map((p) => p.vote!);
+  const votes = (g.solo ? g.players.slice(0, 1) : g.players).map(
+    (p) => p.vote!,
+  );
   const points = votes.map(
     (v) =>
       Number(v.who === 2) * 25 +
@@ -109,7 +123,7 @@ function result(g: Game) {
     ? "Justice at dawn"
     : votes.every((v) => v.who === 2)
       ? "A fragile warrant"
-      : votes[0].who !== votes[1].who
+      : !g.solo && votes[0].who !== votes[1].who
         ? "A divided house"
         : "The empty berth";
   const ending =
@@ -142,6 +156,7 @@ export function view(g: Game, me: number, online: boolean[]) {
   return {
     inviteOrigin: process.env.PUBLIC_URL || "",
     code: g.code,
+    solo: !!g.solo,
     me,
     start: g.start,
     chapter: g.chapter,
@@ -232,6 +247,8 @@ export function act(g: Game, me: number, d: any) {
         "Your decision is already sealed.",
       );
       row[me] = d.choice;
+      // Rowan follows the lead, but gets Nell out if the detective saves the letters.
+      if (g.solo) row[1] = g.chapter === 3 && d.choice === 1 ? 2 : d.choice;
       break;
     }
     case "enter":
@@ -253,6 +270,7 @@ export function act(g: Game, me: number, d: any) {
           "The lock holds. Try another answer.",
         );
       if (!p.bag.includes(id)) p.bag.push(id);
+      if (g.solo && !g.shared.includes(id)) g.shared.push(id);
       break;
     }
     case "share":
@@ -317,7 +335,7 @@ export function act(g: Game, me: number, d: any) {
           ),
       );
       p.vote = { who: d.who, why: d.why, proof: d.proof };
-      if (g.players.every((x) => x.vote)) g.finish = Date.now();
+      if (g.solo || g.players.every((x) => x.vote)) g.finish = Date.now();
       break;
     default:
       check(false);

@@ -101,7 +101,7 @@ export function Cinema({ s, send, finish }: Props & { finish: () => void }) {
             }}
           >
             <MessagesSquare />
-            {partner.online ? "Chat" : "Partner offline"}
+            {s.solo ? "Notes" : partner.online ? "Chat" : "Partner offline"}
             {s.chat.length > read ? " •" : ""}
           </button>
         </div>
@@ -173,9 +173,11 @@ export function Cinema({ s, send, finish }: Props & { finish: () => void }) {
                   Back
                 </button>
                 <small>
-                  {scene.ready
-                    ? "Your partner has decided"
-                    : "Revealed once you both choose"}
+                  {s.solo
+                    ? "Your choice shapes the story"
+                    : scene.ready
+                      ? "Your partner has decided"
+                      : "Revealed once you both choose"}
                 </small>
               </div>
             </>
@@ -283,7 +285,9 @@ export function Finale({ s, done }: { s: State; done: () => void }) {
             </>
           ) : (
             <>
-              <strong>Both warrants sealed</strong>
+              <strong>
+                {s.solo ? "Warrant sealed" : "Both warrants sealed"}
+              </strong>
               <p>{r.ending}</p>
               {love.twist && <p className="objective">{love.twist}</p>}
             </>

@@ -36,8 +36,10 @@ function Board({ s, send }: Props) {
   return (
     <>
       <p>
-        Select two cards to tie a thread. Repeat to untie. Share exhibits to add
-        them here.
+        Select two cards to tie a thread. Repeat to untie.{" "}
+        {s.solo
+          ? "New exhibits appear here automatically."
+          : "Share exhibits to add them here."}
       </p>
       <div className="overflow-auto mt-4">
         <div className="board">
@@ -88,7 +90,11 @@ export function Chat({ s, send }: Props) {
     <>
       <div className="log" ref={log}>
         {!s.chat.length && (
-          <p>Only your partner can read this correspondence.</p>
+          <p>
+            {s.solo
+              ? "Keep your theories here as you investigate."
+              : "Only your partner can read this correspondence."}
+          </p>
         )}
         {s.chat.map(({ by, msg }, i) => (
           <p key={i}>
@@ -112,7 +118,7 @@ export function Chat({ s, send }: Props) {
           required
           name="msg"
           maxLength={500}
-          placeholder="Send a private note…"
+          placeholder={s.solo ? "Write a case note…" : "Send a private note…"}
         />
         <button aria-label="Send">
           <SendHorizontal />
@@ -166,7 +172,8 @@ function Verdict({ s, send }: Props) {
         </select>
       </label>
       <p>
-        Choose two exhibits. Ask your partner to share any missing evidence.
+        Choose two exhibits.{" "}
+        {!s.solo && "Ask your partner to share any missing evidence."}
       </p>
       <div className="grid grid-cols-2 gap-2">
         {s.objects
@@ -308,9 +315,11 @@ export function Investigation({
         </div>
         <span>
           {other.name} ·{" "}
-          {other.online
-            ? s.rooms[other.room]?.name || "At the manor"
-            : "Reconnecting"}
+          {s.solo
+            ? "Solo partner"
+            : other.online
+              ? s.rooms[other.room]?.name || "At the manor"
+              : "Reconnecting"}
         </span>
         <span className="ml-auto">Det. {me.name}</span>
       </div>
@@ -333,7 +342,7 @@ export function Investigation({
               onClick={() => go(i)}
             >
               <Icon />
-              {t}
+              {s.solo && i === 4 ? "Notes" : t}
               {i === 4 && s.chat.length > read ? " •" : ""}
             </button>
           );
@@ -433,7 +442,11 @@ export function Investigation({
           {tab === 2 && (
             <>
               <h3>Detective’s file</h3>
-              <p className="mb-4">Open an exhibit to read or share it.</p>
+              <p className="mb-4">
+                {s.solo
+                  ? "Open a report or exhibit to read it."
+                  : "Open an exhibit to read or share it."}
+              </p>
               <div className="grid sm:grid-cols-2 gap-3">
                 {bag.map((x) => (
                   <button
@@ -442,7 +455,11 @@ export function Investigation({
                     onClick={() => inspect(x.id)}
                   >
                     <small>
-                      {s.shared.includes(x.id) ? "Shared" : "Private"}
+                      {s.solo
+                        ? "Filed"
+                        : s.shared.includes(x.id)
+                          ? "Shared"
+                          : "Private"}
                     </small>
                     {x.title}
                   </button>
@@ -570,16 +587,18 @@ export function Investigation({
           {obj?.body || report ? (
             <>
               <div className="paper">{obj?.body || report?.body}</div>
-              <button
-                className="btn gold mt-5"
-                disabled={s.shared.includes(item!)}
-                onClick={() => send({ type: "share", id: item })}
-              >
-                <Share2 />
-                {s.shared.includes(item!)
-                  ? "Shared with partner"
-                  : "Share evidence"}
-              </button>
+              {!s.solo && (
+                <button
+                  className="btn gold mt-5"
+                  disabled={s.shared.includes(item!)}
+                  onClick={() => send({ type: "share", id: item })}
+                >
+                  <Share2 />
+                  {s.shared.includes(item!)
+                    ? "Shared with partner"
+                    : "Share evidence"}
+                </button>
+              )}
             </>
           ) : (
             obj && (

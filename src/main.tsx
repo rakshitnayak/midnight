@@ -10,6 +10,7 @@ import {
   Search,
   X,
   Clock3,
+  UserRound,
   UsersRound,
   Copy,
   Landmark,
@@ -132,6 +133,9 @@ function Landing({ open }: { open: (v: string) => void }) {
             <Search />
             Create Investigation
           </button>
+          <button className="btn" onClick={() => open("Play Solo")}>
+            <UserRound /> Play Solo
+          </button>
           <button className="btn" onClick={() => open("Join Investigation")}>
             <KeyRound />
             Join Investigation
@@ -143,7 +147,8 @@ function Landing({ open }: { open: (v: string) => void }) {
         </div>
       </motion.div>
       <footer>
-        <UsersRound />2 Players<b>◆</b>
+        <UsersRound />
+        1–2 Players<b>◆</b>
         <Clock3 />
         30–45 Min
       </footer>
@@ -165,16 +170,20 @@ function Setup({
 }) {
   const [avatar, pick] = useState(page.startsWith("Create") ? 1 : 0),
     [gift, setGift] = useState(false);
-  const host = page.startsWith("Create");
+  const solo = page === "Play Solo";
+  const host = solo || page.startsWith("Create");
   return (
     <Modal title={page} close={close}>
       {page === "How to Play" ? (
         <div className="space-y-4">
           <p>
-            <strong>01　Pair up</strong>
+            <strong>01　Choose your mode</strong>
             <br />
-            Choose your identity and send the private link or six-character code
-            to your partner. When they join, read each scene at your own pace.
+            Play Solo with a scripted partner who responds to your choices. Both
+            reports are ready in Evidence, exhibits go straight to the Board and
+            you alone sign the warrant. For two players, choose Create
+            Investigation and send the private link or six-character code to
+            your partner. When they join, read each scene at your own pace.
             Choose privately. Both answers are revealed together and shape your
             ending. Romance is optional.
           </p>
@@ -209,12 +218,19 @@ function Setup({
           onSubmit={(e) => {
             e.preventDefault();
             send({
+              solo,
               type: host ? "create" : "join",
               avatar,
               ...Object.fromEntries(new FormData(e.currentTarget)),
             });
           }}
         >
+          {solo && (
+            <p>
+              Investigate with a scripted partner. Your choices shape the
+              relationship. The final accusation is yours alone.
+            </p>
+          )}
           {inv && (
             <div className="paper">
               Dear {inv.friend || "Detective"},
@@ -263,7 +279,7 @@ function Setup({
               </button>
             ))}
           </div>
-          {host && (
+          {host && !solo && (
             <>
               <button
                 type="button"
@@ -294,7 +310,13 @@ function Setup({
             </>
           )}
           <button disabled={busy} className="btn gold">
-            {busy ? "Connecting…" : host ? "Create room" : "Enter the manor"}
+            {busy
+              ? "Connecting…"
+              : solo
+                ? "Start solo case"
+                : host
+                  ? "Create room"
+                  : "Enter the manor"}
           </button>
         </form>
       )}

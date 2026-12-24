@@ -1,6 +1,6 @@
 # The Midnight Mystery
 
-A two-person, five-chapter mystery at Blackwood Manor. The server owns the case, both seats, inventories, interviews, board, locks, scoring and ending. The solution and tests contain spoilers. The browser receives only the current detective’s view.
+A solo or two-player, five-chapter mystery at Blackwood Manor. The server owns the case, both seats, inventories, interviews, board, locks, scoring and ending. The solution and tests contain spoilers. The browser receives only the current detective’s view.
 
 ## Run locally
 
@@ -13,6 +13,10 @@ npm start
 ```
 
 Open http://localhost:5173. For hot reload during development, stop the production process first and run `npm run dev`. Use production for playing with others.
+
+Choose **Play Solo** for a scripted partner. Read both reports in Evidence, collect exhibits directly onto the Board and use Notes to track theories. You alone file the verdict. Bookmark the case URL to resume.
+
+## Two-player mode
 
 Create an investigation, pick a portrait, enter your detective name or nickname and optionally personalize the invitation. Send the link to a friend or have them use Join Investigation and the six-character code. Use separate devices or browser profiles for privacy. For testing, you can open the invitation in a second tab. The host and guest have distinct saved seats. Bookmark each detective’s own case URL to resume.
 

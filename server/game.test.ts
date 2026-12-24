@@ -153,3 +153,47 @@ test("all 59,049 choice paths respect the final mutual decision", () => {
   }
   assert.equal(endings.size, 6);
 });
+
+for (const [path, ending] of [
+  ["00000", "The long way home"],
+  ["22220", "The first kiss"],
+  ["11111", "The letters we kept"],
+  ["00001", "A second first date"],
+  ["00002", "Two names on the door"],
+  ["22222", "Separate platforms"],
+]) {
+  test("solo case through " + ending, () => {
+    let g = create("ABCDEF", { solo: true, name: "Rowan" });
+    const state = () => view(g, 0, [true, false]);
+    assert.equal(state().reports.length, 2);
+    assert.notEqual(state().players[1].name, "Rowan");
+    for (let chapter = 1; chapter <= 5; chapter++) {
+      const choose = {
+        type: "choose",
+        chapter,
+        choice: Number(path[chapter - 1]),
+      };
+      act(g, 0, choose);
+      g = JSON.parse(JSON.stringify(g));
+      assert.ok(state().scene?.resolved);
+      assert.throws(() => act(g, 0, choose));
+      for (const [id, c] of clues.entries()) {
+        if (c.chapter !== chapter) continue;
+        act(g, 0, { type: "enter", id: c.room });
+        act(g, 0, { type: "inspect", id, answer: c.puzzle?.[1] });
+        assert.ok(state().shared.includes(id));
+      }
+      if (chapter % 2)
+        for (let id = 0; id < 6; id++)
+          act(g, 0, { type: "ask", id, round: (chapter - 1) / 2 });
+      if (chapter < 5) act(g, 0, { type: "next", chapter });
+    }
+    const wrong = path === "22222";
+    act(g, 0, { type: "vote", who: wrong ? 0 : 2, why: 1, proof: [12, 16] });
+    const result = state().result!;
+    assert.equal(result.romance?.title, ending);
+    assert.equal(result.title, wrong ? "The empty berth" : "Justice at dawn");
+    assert.equal(result.votes.length, 1);
+    assert.deepEqual(result.scores, [wrong ? 75 : 100]);
+  });
+}
