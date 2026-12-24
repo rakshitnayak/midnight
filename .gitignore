@@ -1,0 +1,9 @@
+node_modules
+dist
+.cases
+.env
+.DS_Store
+
+.vercel
+.env*.local
+.env*

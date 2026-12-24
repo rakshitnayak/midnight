@@ -1,0 +1,8 @@
+.env*
+.cases
+node_modules
+dist
+.DS_Store
+server/*.test.ts
+server/verify-mongo.ts
+server/serve-vercel-test.ts
