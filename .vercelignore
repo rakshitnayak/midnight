@@ -6,3 +6,4 @@ dist
 server/*.test.ts
 server/verify-mongo.ts
 server/serve-vercel-test.ts
+.sound

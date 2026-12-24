@@ -38,6 +38,8 @@ test("all chapters, disagreement and perfect ending", () => {
   const g = pair();
   for (let i = 0; i < 2; i++) act(g, i, { type: "share", id: -1 - i });
   for (let chapter = 1; chapter <= 5; chapter++) {
+    for (let i = 0; i < 2; i++)
+      act(g, i, { type: "choose", chapter, choice: 0 });
     clues.forEach((c, id) => {
       if (c.chapter !== chapter) return;
       const me = id % 2;
@@ -59,4 +61,95 @@ test("all chapters, disagreement and perfect ending", () => {
   assert.equal(view(split, 0, []).result?.title, "A divided house");
   act(g, 1, vote);
   assert.deepEqual(view(g, 1, []).result?.scores, [100, 100]);
+});
+test("choices stay private until both detectives lock in, survive reload and cannot be changed", () => {
+  const g = pair();
+  act(g, 0, { type: "choose", chapter: 1, choice: 1 });
+  assert.equal(view(g, 1, []).scene?.choice, null);
+  assert.equal(view(g, 1, []).scene?.history.length, 0);
+  assert.equal(view(JSON.parse(JSON.stringify(g)), 0, []).scene?.choice, 1);
+  for (const choice of [0, 1, 2])
+    assert.throws(() => act(g, 0, { type: "choose", chapter: 1, choice }));
+  assert.throws(() => act(g, 1, { type: "choose", chapter: 2, choice: 1 }));
+  act(g, 1, { type: "choose", chapter: 1, choice: 2 });
+  assert.match(view(g, 0, []).scene!.history[0].outcome, /Waterloo/);
+  g.chapter = 2;
+  assert.match(view(g, 0, []).scene!.lines[0], /Victoria/);
+});
+test("past choices affect the inquiry and mutual consent controls the romantic ending", () => {
+  const g = pair();
+  g.chapter = 5;
+  g.finish = Date.now();
+  for (const p of g.players) p.vote = { who: 0, why: 0, proof: [1, 2] };
+  g.decisions = [
+    [0, 0],
+    [0, 0],
+    [1, 2],
+    [0, 1],
+    [0, 0],
+  ];
+  const end = () => view(g, 1, []).result!.romance!;
+  assert.equal(end().title, "The long way home");
+  assert.ok(end().twist);
+  g.decisions[4] = [0, 2];
+  assert(!end().text.includes("kiss"));
+  g.decisions[2] = [1, 1];
+  assert.equal(end().twist, null);
+  g.decisions[4] = [1, 1];
+  assert.equal(end().title, "The letters we kept");
+  g.decisions[2] = [0, 0];
+  assert.equal(end().title, "A second first date");
+});
+test("existing pre-romance cases can continue without a new gate", () => {
+  const g = pair();
+  Reflect.deleteProperty(g, "decisions");
+  assert.equal(view(g, 0, []).scene, null);
+  assert(!view(g, 0, []).remaining.includes("Finish the scene together"));
+});
+test("glasshouse choices change the evidence available to both detectives", () => {
+  const g = pair();
+  g.chapter = 3;
+  act(g, 0, { type: "choose", chapter: 3, choice: 2 });
+  assert(!view(g, 1, []).objects.some((x) => x.id === 18));
+  act(g, 1, { type: "choose", chapter: 3, choice: 1 });
+  act(g, 0, { type: "enter", id: 7 });
+  act(g, 0, { type: "inspect", id: 18 });
+  assert.match(view(g, 0, []).objects.at(-1)!.body!, /11:39/);
+  assert.equal(view(g, 1, []).objects.at(-1)!.body, null);
+  act(g, 0, { type: "share", id: 18 });
+  assert.match(view(g, 1, []).objects.at(-1)!.body!, /11:39/);
+});
+
+import { epilogue } from "./romance";
+test("all 59,049 choice paths respect the final mutual decision", () => {
+  const g = pair();
+  const endings = new Set<string>();
+  for (let index = 0; index < 3 ** 10; index++) {
+    let value = index;
+    for (const row of g.decisions) {
+      row[0] = value % 3;
+      row[1] = Math.floor(value / 3) % 3;
+      value = Math.floor(value / 9);
+    }
+    const last = g.decisions[4];
+    const ending = epilogue(g, true)!;
+    endings.add(ending.title);
+    assert.equal(
+      /\bkiss\b/i.test(ending.text),
+      last.every((v) => v === 0),
+    );
+    assert.equal(
+      ["Two names on the door", "Separate platforms"].includes(ending.title),
+      last.includes(2),
+    );
+    assert.equal(
+      ["The letters we kept", "A second first date"].includes(ending.title),
+      last.includes(1) && !last.includes(2),
+    );
+    assert.equal(
+      !!epilogue(g, false)?.twist,
+      g.decisions[2].includes(2) && !g.decisions[3].every((v) => v === 2),
+    );
+  }
+  assert.equal(endings.size, 6);
 });

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { State } from "../server/game";
 import { Modal, Portrait, type Send } from "./main";
+import { Bond, Cinema, Finale, StoryJournal } from "./cinema";
 type Props = { s: State; send: Send };
 const tabs = ["Manor", "Suspects", "Evidence", "Board", "Chat"];
 const icons = [Map, Users, Folder, Network, MessagesSquare];
@@ -78,7 +79,7 @@ function Board({ s, send }: Props) {
     </>
   );
 }
-function Chat({ s, send }: Props) {
+export function Chat({ s, send }: Props) {
   const log = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
@@ -199,10 +200,15 @@ export function Investigation({
   send,
   leave,
 }: Props & { leave: () => void }) {
+  const [journal, openJournal] = useState(false),
+    [credits, setCredits] = useState(false);
+  const [watched, setWatched] = useState(() =>
+    Number(sessionStorage.getItem("watched-" + s.code + "-" + s.me) || 0),
+  );
   const [tab, go] = useState(0),
     [item, inspect] = useState<number>(),
     [guest, talk] = useState<number>(),
-    [intro, show] = useState(true),
+    [intro, show] = useState(!s.scene),
     [vote, sign] = useState(false),
     [read, seen] = useState(0);
   const me = s.players[s.me],
@@ -222,19 +228,47 @@ export function Investigation({
   const { result: r } = s;
   const heading = "Chapter " + ["I", "II", "III", "IV", "V"][s.chapter - 1];
   useEffect(() => {
-    show(true);
+    show(!s.scene);
+    openJournal(false);
     talk(undefined);
     inspect(undefined);
   }, [s.chapter]);
   useEffect(() => {
     if (tab === 4) seen(s.chat.length);
   }, [tab, s.chat.length]);
+  if (r?.romance && !credits)
+    return <Finale s={s} done={() => setCredits(true)} />;
+  if (!r && s.scene && (!s.scene.resolved || watched < s.chapter))
+    return (
+      <Cinema
+        key={s.chapter}
+        s={s}
+        send={send}
+        finish={() => {
+          sessionStorage.setItem(
+            "watched-" + s.code + "-" + s.me,
+            String(s.chapter),
+          );
+          setWatched(s.chapter);
+          go(s.chapter === 1 ? 2 : 0);
+        }}
+      />
+    );
   if (r)
     return (
       <Modal title={r.title}>
         <div className="space-y-4">
           <div className="paper">{r.ending}</div>
           <p>{r.truth}</p>
+          {r.romance && (
+            <>
+              <h3>{r.romance.title}</h3>
+              <p>{r.romance.text}</p>
+              <button className="inline" onClick={() => setCredits(false)}>
+                Replay epilogue
+              </button>
+            </>
+          )}
           <strong>Case closed • {r.minutes} min</strong>
           {r.votes.map((v, i) => (
             <p key={i}>
@@ -270,7 +304,7 @@ export function Investigation({
       </div>
       <div className="row partner">
         <div className="w-9">
-          <Portrait i={other.avatar} />
+          <Portrait i={other.avatar} lead />
         </div>
         <span>
           {other.name} ·{" "}
@@ -280,6 +314,15 @@ export function Investigation({
         </span>
         <span className="ml-auto">Det. {me.name}</span>
       </div>
+      {s.scene && (
+        <button className="journalLink" onClick={() => openJournal(true)}>
+          <Bond s={s} />
+          <strong>Our story　›</strong>
+        </button>
+      )}
+      {journal && s.scene && (
+        <StoryJournal s={s} close={() => openJournal(false)} />
+      )}
       <nav>
         {tabs.map((t, i) => {
           const Icon = icons[i];
@@ -413,6 +456,11 @@ export function Investigation({
         <aside className="box space-y-4">
           <strong>Investigation notes</strong>
           <p>{s.story[2]}</p>
+          {s.objects.some((x) => x.id === 18 && !x.found) && (
+            <p className="italic text-amber-200">
+              Your choices left an extra lead in the garden.
+            </p>
+          )}
           {s.remaining.length ? (
             <>
               <strong>Outstanding</strong>
@@ -448,6 +496,11 @@ export function Investigation({
           <div className="space-y-5">
             <div className="paper italic">{s.story[1]}</div>
             <p>{s.story[2]}</p>
+            {s.objects.some((x) => x.id === 18 && !x.found) && (
+              <p className="italic text-amber-200">
+                Your choices left an extra lead in the garden.
+              </p>
+            )}
             <button
               className="btn gold"
               onClick={() => {

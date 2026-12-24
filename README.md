@@ -61,3 +61,11 @@ Run `npm run test:mongo` for an isolated MongoDB persistence check and full mult
 ### Live Vercel test
 
 Run `HOSTED_TEST_URL=https://the-midnight-mystery-mu.vercel.app node --env-file=.env --import tsx --test server/hosted.test.ts` with the matching Atlas environment. This exercises the public WebSocket endpoint through all five chapters with two clients, a reconnect, concurrent chat, third-seat rejection, privacy checks, one hint and both verdicts. It creates a real test case and removes it using the room code and a unique test marker. Run `TEST_VERCEL=1 npm run test:mongo` for the local Vercel handler test.
+
+## The lost letters
+
+New investigations begin each chapter with a shared illustrated scene. Each detective reads independently, can chat, and commits one private choice. The server only reveals both lines after the second response. A reconnect restores a pending choice. Select Our story from the investigation to revisit the consequences. A full trust meter is optional. Both detectives must explicitly opt in to a kiss. Choices influence the available garden evidence, the fate of the mill inquiry, and six relationship epilogues alongside the four original murder verdict outcomes. Previously started games continue with their original briefings.
+
+Use the sound control to start or pause the score. The public assets are served from the site itself. The original Sound files stay outside deployment in .sound.
+
+The live test above plays the romance route by default. Prefix the command with TEST_ROUTE=partners to test the professional path and conditional evidence. Both runs create and clean up a dedicated case.

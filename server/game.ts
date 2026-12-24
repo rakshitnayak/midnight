@@ -11,6 +11,7 @@ import {
   admissions,
   echoes,
 } from "./story.js";
+import { gardenLead, chapterScene, epilogue, newDecisions } from "./romance.js";
 import { randomUUID } from "node:crypto";
 export function check(
   ok: unknown,
@@ -45,6 +46,7 @@ export function create(code: string, d: any) {
       secret: clean(d.secret),
       end: clean(d.end),
     },
+    decisions: newDecisions(),
     chapter: 1,
     start: 0,
     finish: 0,
@@ -84,6 +86,8 @@ function progress(g: Game) {
     );
   if (g.shared.filter((i) => i < 0).length < 2)
     needed.push("Share both reports");
+  if (g.decisions?.[g.chapter - 1].includes(null))
+    needed.unshift("Finish the scene together");
   return needed;
 }
 function result(g: Game) {
@@ -92,13 +96,13 @@ function result(g: Game) {
     (v) =>
       Number(v.who === 2) * 25 +
       Number(v.why === 1) * 15 +
-      v.proof.filter((i) => [11, 12, 15, 16, 17].includes(i)).length * 5,
+      v.proof.filter((i) => [11, 12, 15, 16, 17, 18].includes(i)).length * 5,
   );
   const minutes = Math.ceil((g.finish - g.start) / 60000);
   const discovery = new Set(g.players.flatMap((p) => p.bag));
   const bonus =
-    discovery.size +
-    3 * [...discovery].filter((i) => clues[i].puzzle).length +
+    Math.min(discovery.size, clues.length) +
+    3 * [...discovery].filter((i) => clues[i]?.puzzle).length +
     Math.max(0, 14 - Math.max(0, minutes - 45)) -
     g.hints.length * 3;
   const title = points.every((p) => p === 50)
@@ -117,6 +121,10 @@ function result(g: Game) {
           ? "While you argue, a grey figure slips into the first car."
           : "The wrong guest leaves in handcuffs. In Lisbon, a woman burns a silver-grey suit.";
   return {
+    romance: epilogue(
+      g,
+      votes.every((v) => v.who === 2),
+    ),
     title,
     ending,
     minutes,
@@ -137,6 +145,7 @@ export function view(g: Game, me: number, online: boolean[]) {
     me,
     start: g.start,
     chapter: g.chapter,
+    scene: chapterScene(g, me),
     story: chapters[g.chapter - 1],
     remaining: progress(g),
     chat: g.chat,
@@ -160,21 +169,22 @@ export function view(g: Game, me: number, online: boolean[]) {
     reports: visible
       .filter((i) => i < 0)
       .map((id) => ({ id, body: confidential[-1 - id] })),
-    objects: clues.flatMap(({ chapter, title, room, puzzle, body }, id) =>
-      chapter <= g.chapter &&
-      (room !== 8 || g.players.some((x) => x.bag.includes(13)))
-        ? [
-            {
-              id,
-              title,
-              room,
-              body: visible.includes(id) ? body : null,
-              lock: puzzle?.[0],
-              hint: g.hints.includes(id) ? puzzle?.[2] : null,
-              found: g.players.some((x) => x.bag.includes(id)),
-            },
-          ]
-        : [],
+    objects: [...clues, ...gardenLead(g)].flatMap(
+      ({ chapter, title, room, puzzle, body }, id) =>
+        chapter <= g.chapter &&
+        (room !== 8 || g.players.some((x) => x.bag.includes(13)))
+          ? [
+              {
+                id,
+                title,
+                room,
+                body: visible.includes(id) ? body : null,
+                lock: puzzle?.[0],
+                hint: g.hints.includes(id) ? puzzle?.[2] : null,
+                found: g.players.some((x) => x.bag.includes(id)),
+              },
+            ]
+          : [],
     ),
     guests: suspects.map(([name, role, ...answers], i) => ({
       name,
@@ -212,6 +222,18 @@ export function act(g: Game, me: number, d: any) {
     check(Number.isInteger(d.who) && Number.isInteger(d.why));
   const obj = s.objects.find((x) => x.id === id);
   switch (d.type) {
+    case "choose": {
+      const row = g.decisions?.[g.chapter - 1];
+      check(
+        row &&
+          d.chapter === g.chapter &&
+          row[me] === null &&
+          [0, 1, 2].includes(d.choice),
+        "Your decision is already sealed.",
+      );
+      row[me] = d.choice;
+      break;
+    }
     case "enter":
       check(id === -1 || s.rooms[id]?.open);
       p.room = id;
@@ -219,7 +241,7 @@ export function act(g: Game, me: number, d: any) {
     case "inspect":
     case "hint": {
       check(obj && obj.room === p.room);
-      const lock = clues[id].puzzle;
+      const lock = clues[id]?.puzzle;
       if (d.type === "hint") {
         check(lock && !obj.found);
         if (!g.hints.includes(id)) g.hints.push(id);

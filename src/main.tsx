@@ -36,42 +36,15 @@ const invite = new URLSearchParams(location.search)
   .get("invite")
   ?.toUpperCase();
 const key = (code: string, seat: string) => "manor-" + code + "-" + seat;
-let sound: AudioContext;
-function toggleAudio(on: boolean) {
+let sound: HTMLAudioElement;
+async function toggleAudio(on: boolean) {
   if (!sound) {
-    sound = new AudioContext();
-    const buffer = sound.createBuffer(
-      1,
-      sound.sampleRate * 5,
-      sound.sampleRate,
-    );
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() - 0.5;
-    const noise = sound.createBufferSource(),
-      filter = sound.createBiquadFilter(),
-      volume = sound.createGain();
-    noise.buffer = buffer;
-    noise.loop = true;
-    filter.frequency.value = 960;
-    volume.gain.value = 0.15;
-    noise.connect(filter).connect(volume).connect(sound.destination);
-    noise.start();
-    for (const f of [55, 82.41, 110.3, 164.8, 220]) {
-      const tone = sound.createOscillator(),
-        gain = sound.createGain(),
-        lfo = sound.createOscillator(),
-        amp = sound.createGain();
-      tone.frequency.value = f;
-      gain.gain.value = amp.gain.value = 1.7 / f;
-      lfo.frequency.value = Math.random() * 0.1 + 0.025;
-      lfo.connect(amp).connect(gain.gain);
-      tone.connect(gain).connect(sound.destination);
-      tone.start();
-      lfo.start();
-    }
+    sound = new Audio("/waltz.m4a");
+    sound.loop = true;
+    sound.volume = 0.45;
   }
-  if (on) sound.resume();
-  else sound.suspend();
+  if (on) await sound.play();
+  else sound.pause();
 }
 const rain = Array.from({ length: 115 }, (_, i) => (
   <i
@@ -84,10 +57,10 @@ const rain = Array.from({ length: 115 }, (_, i) => (
     }}
   />
 ));
-export function Portrait({ i }: { i: number }) {
+export function Portrait({ i, lead = false }: { i: number; lead?: boolean }) {
   return (
     <span
-      className="portrait"
+      className={lead ? "portrait lead" : "portrait"}
       style={{
         backgroundPosition: (i % 3) * 50 + "% " + Math.floor(i / 3) * 100 + "%",
       }}
@@ -150,7 +123,7 @@ function Landing({ open }: { open: (v: string) => void }) {
           <br />
           Mystery
         </h1>
-        <p className="tag">Six suspects. Two detectives. One truth.</p>
+        <p className="tag">One murder. Two detectives. A second chance.</p>
         <div className="actions">
           <button
             className="btn gold"
@@ -190,7 +163,7 @@ function Setup({
   busy: boolean;
   inv: any;
 }) {
-  const [avatar, pick] = useState(page.startsWith("Create") ? 1 : 2),
+  const [avatar, pick] = useState(page.startsWith("Create") ? 1 : 0),
     [gift, setGift] = useState(false);
   const host = page.startsWith("Create");
   return (
@@ -200,8 +173,10 @@ function Setup({
           <p>
             <strong>01　Pair up</strong>
             <br />
-            Choose your identity and send the private link or six-letter code to
-            your partner. The case starts when they join.
+            Choose your identity and send the private link or six-character code
+            to your partner. When they join, read each scene at your own pace.
+            Choose privately. Both answers are revealed together and shape your
+            ending. Romance is optional.
           </p>
           <p>
             <strong>02　Search separately</strong>
@@ -284,7 +259,7 @@ function Setup({
                 onClick={() => pick(i)}
                 className={"flex-1 " + (avatar === i ? "selected" : "")}
               >
-                <Portrait i={i} />
+                <Portrait i={i} lead />
               </button>
             ))}
           </div>
@@ -462,7 +437,7 @@ function App() {
   }
   return (
     <>
-      <div className="scene">
+      <div className={s?.start ? "scene" : "scene cover"}>
         <div className="flash" />
         <div className="rain">{rain}</div>
       </div>
@@ -477,8 +452,9 @@ function App() {
           <button
             aria-label={music ? "Mute" : "Enable sound"}
             onClick={() => {
-              toggleAudio(!music);
-              mute(!music);
+              toggleAudio(!music)
+                .then(() => mute(!music))
+                .catch(() => warn("Sound unavailable. Try again."));
             }}
           >
             {music ? <Volume2 /> : <VolumeX />}

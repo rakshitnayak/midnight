@@ -87,6 +87,8 @@ test(
     await move(b, { type: "chat", msg: "hello" });
     assert.equal((await note).chat[0].msg, "hello");
     for (let chapter = 1; chapter <= 5; chapter++) {
+      for (const x of clients)
+        await move(x, { type: "choose", chapter, choice: 2 });
       for (const [id, o] of clues.entries()) {
         if (o.chapter !== chapter) continue;
         const x = clients[id % 2];
