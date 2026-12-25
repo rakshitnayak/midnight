@@ -266,7 +266,7 @@ function Setup({
             />
           </label>
           <label>Choose your portrait</label>
-          <div className="flex gap-2">
+          <div className="portraits flex gap-2">
             {Array.from({ length: 6 }, (_, i) => (
               <button
                 type="button"

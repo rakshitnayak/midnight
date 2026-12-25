@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import {
   Map,
@@ -29,10 +29,23 @@ function Board({ s, send }: Props) {
     s.objects.filter((x) => s.shared.includes(x.id)).map((x) => x.title),
   ];
   const nodes = groups.flat();
-  const pos = (name: string) => {
-    const i = nodes.indexOf(name);
-    return [((i % 4) + 0.5) * 25, Math.floor(i / 4) * 94 + 12];
-  };
+  // Anchor threads to the rendered pins as the grid reflows or text wraps.
+  const board = useRef<HTMLDivElement>(null);
+  const [pins, setPins] = useState<{ x: number; y: number }[]>([]);
+  useLayoutEffect(() => {
+    const cards = Array.from(board.current!.querySelectorAll("button"));
+    const measure = () =>
+      setPins(
+        cards.map((card) => ({
+          x: card.offsetLeft + card.offsetWidth / 2,
+          y: card.offsetTop + 7,
+        })),
+      );
+    measure();
+    const observer = new ResizeObserver(measure);
+    cards.forEach((card) => observer.observe(card));
+    return () => observer.disconnect();
+  }, [nodes.length]);
   return (
     <>
       <p>
@@ -41,8 +54,8 @@ function Board({ s, send }: Props) {
           ? "New exhibits appear here automatically."
           : "Share exhibits to add them here."}
       </p>
-      <div className="overflow-auto mt-4">
-        <div className="board">
+      <div className="mt-4">
+        <div className="board" ref={board}>
           {nodes.map((name, i) => (
             <button
               className={pin === name ? "selected" : ""}
@@ -66,15 +79,22 @@ function Board({ s, send }: Props) {
             </button>
           ))}
           <svg className="threads">
-            {s.links.map(([a, b]) => (
-              <line
-                key={a + b}
-                x1={pos(a)[0] + "%"}
-                y1={pos(a)[1]}
-                x2={pos(b)[0] + "%"}
-                y2={pos(b)[1]}
-              />
-            ))}
+            {s.links.map(([a, b]) => {
+              const from = pins[nodes.indexOf(a)],
+                to = pins[nodes.indexOf(b)];
+              return (
+                from &&
+                to && (
+                  <line
+                    key={a + b}
+                    x1={from.x}
+                    y1={from.y}
+                    x2={to.x}
+                    y2={to.y}
+                  />
+                )
+              );
+            })}
           </svg>
         </div>
       </div>
@@ -243,9 +263,18 @@ export function Investigation({
   useEffect(() => {
     if (tab === 4) seen(s.chat.length);
   }, [tab, s.chat.length]);
+  const desk = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = desk.current;
+    if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView();
+  }, [tab, room]);
+  const inScene = !!s.scene && (!s.scene.resolved || watched < s.chapter);
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [s.chapter, inScene, !!r, credits]);
   if (r?.romance && !credits)
     return <Finale s={s} done={() => setCredits(true)} />;
-  if (!r && s.scene && (!s.scene.resolved || watched < s.chapter))
+  if (!r && inScene)
     return (
       <Cinema
         key={s.chapter}
@@ -348,7 +377,7 @@ export function Investigation({
           );
         })}
       </nav>
-      <div className="desk">
+      <div className="desk" ref={desk}>
         <motion.section
           className="box"
           key={tab + "-" + room}
