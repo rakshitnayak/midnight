@@ -85,10 +85,10 @@ function progress(g: Game) {
         ]
       : [],
   );
+  const missingClues = needed.length;
   const round = [0, 0, 1, 1, 2][g.chapter - 1],
-    left =
-      [2, 6, 3, 6, 1][g.chapter - 1] -
-      g.interviews.filter((a) => a.length > round).length;
+    interviews = [2, 6, 3, 6, 1][g.chapter - 1],
+    left = interviews - g.interviews.filter((a) => a.length > round).length;
   if (left > 0)
     needed.push(
       left +
@@ -100,7 +100,20 @@ function progress(g: Game) {
     needed.push("Share both reports");
   if (g.decisions?.[g.chapter - 1].includes(null))
     needed.unshift(g.solo ? "Finish the scene" : "Finish the scene together");
-  return needed;
+  const total =
+    clues.filter((c) => c.chapter === g.chapter && !c.optional).length +
+    interviews +
+    (g.chapter === 1 && !g.solo ? 2 : 0);
+  const reportsLeft = 2 - g.shared.filter((i) => i < 0).length;
+  return {
+    remaining: needed,
+    tasks: {
+      total,
+      done: total - missingClues - Math.max(left, 0) - reportsLeft,
+      round,
+      interviewsLeft: Math.max(left, 0),
+    },
+  };
 }
 function result(g: Game) {
   const votes = (g.solo ? g.players.slice(0, 1) : g.players).map(
@@ -162,7 +175,7 @@ export function view(g: Game, me: number, online: boolean[]) {
     chapter: g.chapter,
     scene: chapterScene(g, me),
     story: chapters[g.chapter - 1],
-    remaining: progress(g),
+    ...progress(g),
     chat: g.chat,
     links: g.links,
     ratings: p.ratings,
@@ -185,13 +198,14 @@ export function view(g: Game, me: number, online: boolean[]) {
       .filter((i) => i < 0)
       .map((id) => ({ id, body: confidential[-1 - id] })),
     objects: [...clues, ...gardenLead(g)].flatMap(
-      ({ chapter, title, room, puzzle, body }, id) =>
+      ({ chapter, title, room, puzzle, body, optional }, id) =>
         chapter <= g.chapter &&
         (room !== 8 || g.players.some((x) => x.bag.includes(13)))
           ? [
               {
                 id,
                 title,
+                required: chapter === g.chapter && !optional,
                 room,
                 body: visible.includes(id) ? body : null,
                 lock: puzzle?.[0],

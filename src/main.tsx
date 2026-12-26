@@ -188,11 +188,12 @@ function Setup({
             ending. Romance is optional.
           </p>
           <p>
-            <strong>02　Search separately</strong>
+            <strong>02　Follow the gold button</strong>
             <br />
-            Read and share both private reports in Evidence. Visit rooms,
-            inspect objects and compare notes in Chat. A hint costs three
-            points.
+            After each scene, look for “Next step” above the tabs. Tap the gold
+            button to open a report, search a room or start an interview. You
+            can also explore on your own. The guide is free. Only “Request hint”
+            costs three points.
           </p>
           <p>
             <strong>03　Test your theory</strong>
@@ -204,9 +205,9 @@ function Setup({
           <p>
             <strong>04　Sign the warrant</strong>
             <br />
-            Both detectives must independently name a culprit, motive and two
-            exhibits. Verdicts are final. Time affects your score after 45
-            minutes.
+            Name a culprit, motive and two exhibits. In multiplayer, each
+            detective votes separately. Verdicts are final. Time affects your
+            score after 45 minutes.
           </p>
           <button className="btn gold" onClick={close}>
             Understood

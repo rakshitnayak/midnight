@@ -710,7 +710,9 @@ aside li {
   .inline {
     font-size: 11px;
   }
-  .polaroid {
+  .polaroid,
+  .polaroid:nth-child(even) {
+    transform: none;
     font-size: 16px;
   }
   .polaroid small {
@@ -1292,4 +1294,77 @@ header.playing {
   footer {
     bottom: 14px;
   }
+}
+
+.guide {
+  margin-top: 14px;
+  border: 1px solid #bd975e88;
+  background: linear-gradient(115deg, #291c1bf5, #120f16f5);
+  padding: 6px 18px 16px;
+}
+.guideHead,
+.guideAction {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.guideHead .inline {
+  min-height: 44px;
+  letter-spacing: 0.04em;
+  gap: 6px;
+}
+.guide progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  accent-color: var(--gold);
+  margin-bottom: 12px;
+}
+.guideAction .btn {
+  width: min(48%, 330px);
+  flex-shrink: 0;
+  min-height: 48px;
+}
+.suggested {
+  border-color: var(--gold);
+  color: #ffe5b2;
+}
+.references {
+  border: 1px solid var(--line);
+  padding: 12px;
+}
+.references summary {
+  cursor: pointer;
+  color: var(--gold);
+}
+.references div {
+  margin-top: 12px;
+  white-space: pre-line;
+}
+@media (max-width: 950px) {
+  .notesPanel {
+    display: none;
+  }
+  .guideAction {
+    display: grid;
+    grid-template-columns: 100%;
+  }
+  .guideAction .btn {
+    width: 100%;
+  }
+  .guide {
+    padding: 0 12px 12px;
+    font-size: 17px;
+  }
+  .guideHead strong,
+  .guideHead .inline {
+    font-size: 11px;
+  }
+}
+
+.bonusClue {
+  margin-top: 8px;
+  text-align: left;
+  min-height: 44px;
 }

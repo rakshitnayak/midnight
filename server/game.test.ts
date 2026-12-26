@@ -197,3 +197,19 @@ for (const [path, ending] of [
     assert.deepEqual(result.scores, [wrong ? 75 : 100]);
   });
 }
+
+test("guide follows shared objectives and excludes optional clues", () => {
+  const g = pair();
+  const guide = () => view(g, 1, []);
+  assert.equal(guide().tasks.total, 8);
+  for (const i of [0, 1]) act(g, i, { type: "share", id: -1 - i });
+  act(g, 0, { type: "enter", id: 0 });
+  act(g, 0, { type: "inspect", id: 0 });
+  act(g, 0, { type: "ask", id: 0, round: 0 });
+  assert.equal(guide().tasks.done, 4);
+  assert.equal(guide().tasks.interviewsLeft, 1);
+  assert.equal(guide().objects.find((x) => x.required && !x.found)?.id, 1);
+  g.chapter = 2;
+  assert.equal(guide().objects.find((x) => x.id === 6)?.required, false);
+  assert.equal(guide().tasks.interviewsLeft, 5);
+});

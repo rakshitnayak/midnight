@@ -263,6 +263,31 @@ export function Investigation({
   useEffect(() => {
     if (tab === 4) seen(s.chat.length);
   }, [tab, s.chat.length]);
+  const guide = useRef<HTMLElement>(null);
+  const reportKey = "reports-" + s.code + "-" + s.me;
+  const [readReports, markRead] = useState<number[]>(() =>
+    s.reports
+      .filter((r) => sessionStorage.getItem(reportKey + r.id))
+      .map((r) => r.id),
+  );
+  useEffect(() => {
+    if (report && !readReports.includes(report.id)) {
+      sessionStorage.setItem(reportKey + report.id, "1");
+      markRead((prev) => [...prev, report.id]);
+    }
+  }, [report, readReports, reportKey]);
+  function backToGuide() {
+    inspect(undefined);
+    talk(undefined);
+    show(false);
+    requestAnimationFrame(() =>
+      guide.current?.scrollIntoView({ block: "nearest" }),
+    );
+  }
+  function examine(x: State["objects"][number]) {
+    if (x.body || (x.lock && !x.found)) inspect(x.id);
+    else send({ type: "inspect", id: x.id }, () => inspect(x.id));
+  }
   const desk = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = desk.current;
@@ -329,6 +354,107 @@ export function Investigation({
         </div>
       </Modal>
     );
+  const mine = -1 - s.me;
+  const shareMine = !s.shared.includes(mine);
+  const unread =
+    s.chapter === 1 && s.remaining.length
+      ? s.reports.find((r) => !readReports.includes(r.id))
+      : undefined;
+  const target = s.objects.find((x) => x.required && !x.found);
+  const interview = s.tasks.interviewsLeft
+    ? s.guests.findIndex(
+        (g) => g.ask.length && g.lines.length === s.tasks.round,
+      )
+    : -1;
+  const waiting = !s.solo && !s.shared.includes(-2 + s.me);
+  const complete = !s.remaining.length;
+  const extra = s.objects.find((x) => !x.required && !x.found);
+  function visit(clue: State["objects"][number]) {
+    go(0);
+    if (room === clue.room) examine(clue);
+    else send({ type: "enter", id: clue.room }, () => examine(clue));
+  }
+  function suggest(): [string, string, () => void] {
+    if (complete) {
+      if (s.chapter < 5)
+        return [
+          "All required tasks are done. Continue when you’re ready.",
+          "Next chapter",
+          () => send({ type: "next", chapter: s.chapter }),
+        ];
+      if (me.voted)
+        return [
+          "Your warrant is sealed. Waiting for your partner’s verdict.",
+          "Verdict sealed",
+          () => {},
+        ];
+      return [
+        "Choose a suspect, a motive and two exhibits. Review them before signing.",
+        "Accuse",
+        () => sign(true),
+      ];
+    }
+    if (shareMine || unread) {
+      const id = shareMine ? mine : unread!.id;
+      return [
+        shareMine
+          ? "Read your report, then tap “Share evidence” so your partner can read it."
+          : id === mine
+            ? "First, read your report. Look for a detail about Victor’s watch."
+            : "Read your partner’s report. Use both reports to work out the drawer code.",
+        shareMine
+          ? "Open my report"
+          : id === mine
+            ? "Read my report"
+            : "Read partner’s report",
+        () => {
+          go(2);
+          inspect(id);
+        },
+      ];
+    }
+    if (target && !(waiting && target.id === 3))
+      return [
+        s.rooms[target.room].name +
+          " · " +
+          (target.lock
+            ? "Solve the lock using your evidence."
+            : "Open this clue to add it to Evidence."),
+        (target.lock ? "Solve · " : "Inspect · ") + target.title,
+        () => visit(target),
+      ];
+    if (interview >= 0)
+      return [
+        "Choose either question. " +
+          s.tasks.interviewsLeft +
+          (s.tasks.interviewsLeft === 1 ? " interview" : " interviews") +
+          " left. You can also pick another available suspect.",
+        "Interview " + s.guests[interview].name,
+        () => {
+          go(1);
+          talk(interview);
+        },
+      ];
+    return [
+      "Ask " + other.name + " to open Evidence and share their report.",
+      "Open chat",
+      () => {
+        go(4);
+        requestAnimationFrame(() => desk.current?.scrollIntoView());
+      },
+    ];
+  }
+  const [tip, action, nextStep] = suggest();
+  const references: Record<number, number[]> = {
+    3: [-1, -2],
+    7: [4, 5],
+    12: [7, 10],
+    13: [12],
+    16: [14],
+  };
+  const related = obj
+    ? (references[obj.id] || []).map((id) => bag.find((x) => x.id === id))
+    : [];
   return (
     <main className="game">
       <div className="mast">
@@ -338,6 +464,30 @@ export function Investigation({
         </button>
         <h3>{s.story[0]}</h3>
       </div>
+      <section className="guide" ref={guide} aria-label="Chapter guide">
+        <div className="guideHead">
+          <strong>{complete ? "Chapter complete" : "Next step"}</strong>
+          <button className="inline" onClick={() => show(true)}>
+            <BookOpen /> Briefing · {s.tasks.done}/{s.tasks.total}
+          </button>
+        </div>
+        <progress
+          aria-label="Required tasks completed"
+          value={s.tasks.done}
+          max={s.tasks.total}
+        />
+        <div className="guideAction" aria-live="polite">
+          <p>{tip}</p>
+          <button disabled={me.voted} className="btn gold" onClick={nextStep}>
+            {action}
+          </button>
+        </div>
+        {complete && extra && !me.voted && (
+          <button className="inline bonusClue" onClick={() => visit(extra)}>
+            <Search /> Optional · Inspect {extra.title}
+          </button>
+        )}
+      </section>
       <div className="row partner">
         <div className="w-9">
           <Portrait i={other.avatar} lead />
@@ -431,15 +581,11 @@ export function Investigation({
                     .filter((x) => x.room === room)
                     .map((x) => (
                       <button
-                        className="item row"
+                        className={
+                          "item row" + (target?.id === x.id ? " suggested" : "")
+                        }
                         key={x.id}
-                        onClick={() => {
-                          if (x.body || (x.lock && !x.found)) inspect(x.id);
-                          else
-                            send({ type: "inspect", id: x.id }, () =>
-                              inspect(x.id),
-                            );
-                        }}
+                        onClick={() => examine(x)}
                       >
                         {x.body ? (
                           <Check />
@@ -449,6 +595,9 @@ export function Investigation({
                           <Search />
                         )}
                         {x.title}
+                        {target?.id === x.id && (
+                          <small className="ml-auto">Next</small>
+                        )}
                       </button>
                     ))}
                 </div>
@@ -499,7 +648,7 @@ export function Investigation({
           {tab === 3 && <Board s={s} send={send} />}
           {tab === 4 && <Chat s={s} send={send} />}
         </motion.section>
-        <aside className="box space-y-4">
+        <aside className="box space-y-4 notesPanel">
           <strong>Investigation notes</strong>
           <p>{s.story[2]}</p>
           {s.objects.some((x) => x.id === 18 && !x.found) && (
@@ -517,20 +666,7 @@ export function Investigation({
               </ul>
             </>
           ) : (
-            <button
-              className="btn gold"
-              onClick={() =>
-                s.chapter === 5
-                  ? sign(true)
-                  : send({ type: "next", chapter: s.chapter })
-              }
-            >
-              {s.chapter === 5
-                ? me.voted
-                  ? "Verdict sealed"
-                  : "Accuse"
-                : "Next chapter"}
-            </button>
+            <p>All required tasks complete.</p>
           )}
           <button className="inline" onClick={() => show(true)}>
             Read briefing
@@ -541,20 +677,22 @@ export function Investigation({
         <Modal title={s.story[0]} close={() => show(false)}>
           <div className="space-y-5">
             <div className="paper italic">{s.story[1]}</div>
+            <strong>
+              {s.remaining.length ? "Still to do" : "All tasks complete"}
+            </strong>
+            <ul>
+              {s.remaining.map((t) => (
+                <li key={t}>◇ {t}</li>
+              ))}
+            </ul>
             <p>{s.story[2]}</p>
             {s.objects.some((x) => x.id === 18 && !x.found) && (
               <p className="italic text-amber-200">
                 Your choices left an extra lead in the garden.
               </p>
             )}
-            <button
-              className="btn gold"
-              onClick={() => {
-                show(false);
-                go(s.chapter === 1 ? 2 : 0);
-              }}
-            >
-              {s.chapter === 1 ? "Open evidence" : "Investigate"}
+            <button className="btn gold" onClick={backToGuide}>
+              Back to guide
             </button>
           </div>
         </Modal>
@@ -582,6 +720,15 @@ export function Investigation({
                 <p className="italic">{a}</p>
               </div>
             ))}
+            {person.lines.length > s.tasks.round && person.ask.length > 0 && (
+              <p>
+                ✓ Statement recorded. You can return to the guide or ask a
+                follow-up now.
+              </p>
+            )}
+            {person.ask.length > 0 && person.lines.length <= s.tasks.round && (
+              <p>Tap either question below to record a statement.</p>
+            )}
             {person.ask.map((q, i) => (
               <button
                 className="item w-full"
@@ -605,6 +752,11 @@ export function Investigation({
                   : "No further questions for now."}
               </p>
             )}
+            {person.lines.length > s.tasks.round && (
+              <button className="btn gold" onClick={backToGuide}>
+                Back to guide
+              </button>
+            )}
           </div>
         </Modal>
       )}
@@ -616,6 +768,7 @@ export function Investigation({
           {obj?.body || report ? (
             <>
               <div className="paper">{obj?.body || report?.body}</div>
+              {obj && <p className="mt-3">✓ Filed in Evidence</p>}
               {!s.solo && (
                 <button
                   className="btn gold mt-5"
@@ -628,6 +781,16 @@ export function Investigation({
                     : "Share evidence"}
                 </button>
               )}
+              <button
+                className={
+                  s.solo || s.shared.includes(item!)
+                    ? "btn gold mt-4"
+                    : "btn mt-4"
+                }
+                onClick={backToGuide}
+              >
+                Back to guide
+              </button>
             </>
           ) : (
             obj && (
@@ -643,6 +806,26 @@ export function Investigation({
                 }}
               >
                 <p>{obj.lock}</p>
+                {related.length > 0 && (
+                  <details className="references">
+                    <summary>Review clues · free</summary>
+                    {related.map((x, i) =>
+                      x ? (
+                        <div key={x.id}>
+                          <strong>{x.title}</strong>
+                          <p>{x.body}</p>
+                        </div>
+                      ) : (
+                        <p key={"missing" + i}>
+                          Missing evidence.{" "}
+                          {s.solo
+                            ? "Follow the guide to find it."
+                            : "Check your Evidence or ask your partner to share it."}
+                        </p>
+                      ),
+                    )}
+                  </details>
+                )}
                 <input name="answer" placeholder="Your answer" required />
                 <button className="btn gold">Unlock</button>
                 {obj.hint ? (

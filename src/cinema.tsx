@@ -186,6 +186,12 @@ export function Cinema({ s, send, finish }: Props & { finish: () => void }) {
               <strong>{s.story[0]}</strong>
               <p>{s.story[1]}</p>
               <p className="objective">{s.story[2]}</p>
+              {s.chapter === 1 && (
+                <p>
+                  Start with the gold button under “Next step”. It will guide
+                  you through the case.
+                </p>
+              )}
               <button className="btn gold" onClick={finish}>
                 {s.chapter === 1 ? "Open evidence" : "Investigate"}
                 <ArrowRight />
